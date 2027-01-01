@@ -1,0 +1,50 @@
+name: Nix + Lean builds
+
+on:
+  push:
+    branches: [ main, master, "feature/**" ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  nix-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v20
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Nix flake check
+        run: nix flake check --no-build
+
+      - name: Build via Nix (no-mathlib fast stage)
+        run: |
+          nix develop --command bash -c '
+            cd minimal
+            cp lakefile.toml lakefile.toml.bak
+            cat > lakefile.toml << EOF
+          name = "RequestProject"
+          version = "0.1.0"
+          defaultTargets = ["RequestProject"]
+
+          [[lean_lib]]
+          name = "RequestProject"
+          roots = ["RequestProject.Agent", "RequestProject.APICapabilities", "RequestProject.CommandExecution", "RequestProject.CreditUsage", "RequestProject.ExecutionTrace", "RequestProject.ToolProvenance", "RequestProject.Twin"]
+          EOF
+            lake build
+            mv lakefile.toml.bak lakefile.toml
+          '
+
+      - name: gokujo proof gate
+        run: |
+          nix develop --command bash -c '
+            cd minimal
+            lean -o Gokujo.olean Gokujo.lean
+            LEAN_PATH=. lean --run GokujoMain.lean scan .
+            LEAN_PATH=. lean --run GokujoMain.lean sorry .
+          '
