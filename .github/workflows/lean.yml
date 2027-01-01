@@ -162,9 +162,9 @@ jobs:
         with:
           ref: master
 
-      - name: Build with pipelight.dev
+      - name: Build with pipelight
         run: |
-          pipelight build --manifest pipelight.yml --artifact lean-worker
+          pipelight run lean-build --attach --config pipelight.yml || pipelight run --attach --config pipelight.yml
 
       - name: Deploy to pipelight.dev CDN
         if: success()
