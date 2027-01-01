@@ -22,6 +22,12 @@ jobs:
       - name: Nix flake check
         run: nix flake check --no-build
 
+      - name: Extract flake matrix (JSON)
+        run: nix eval --json .#githubActions > matrix.json || echo '{}' > matrix.json
+
+      - name: Show matrix
+        run: cat matrix.json
+
       - name: Build via Nix (no-mathlib fast stage)
         run: |
           nix develop --command bash -c '
