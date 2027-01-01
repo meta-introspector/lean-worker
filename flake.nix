@@ -76,6 +76,9 @@
         "stage2-full" = self.packages.${system}.RequestProject;
       };
 
+      # GitHub Actions matrix consumed by the pipelight matrix generator
+      githubActions = self.checks;
+
       # pipelight.dev integration
       devPackages = {
         "pipelight-verify" = pipelight.packages.${system}.verify;
