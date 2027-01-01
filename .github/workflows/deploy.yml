@@ -61,7 +61,8 @@ jobs:
         
       - name: Invalidate Cloudflare cache
         run: |
-          curl -X POST "https://api.cloudflare.com/client/v4/zones/${{ secrets.CF_ZONE_ID }}/cache/purge"
-          -H "Authorization: Bearer ${{ secrets.CF_API_TOKEN }}"
-          -H "Content-Type: application/json"
-          --data '{"purge": ["*"]}'
+          curl --fail-with-body --silent --show-error --request POST \
+            "https://api.cloudflare.com/client/v4/zones/${{ secrets.CF_ZONE_ID }}/purge_cache" \
+            --header "Authorization: Bearer ${{ secrets.CF_API_TOKEN }}" \
+            --header "Content-Type: application/json" \
+            --data '{"purge_everything":true}'
