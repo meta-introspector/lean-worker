@@ -157,16 +157,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Nix
-        uses: cachix/install-nix-action@v20
+      - name: Build pipelight from source
+        uses: ./.github/actions/setup-pipelight
         with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-
-      - name: Install pipelight CLI
-        run: |
-          curl -fsSL https://pipelight.dev/install.sh | sh
-          export PATH="$HOME/.pipelight/bin:$PATH"
+          ref: master
 
       - name: Build with pipelight.dev
         run: |
