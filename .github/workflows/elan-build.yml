@@ -1,0 +1,27 @@
+name: Build elan toolchain (via pipelight)
+
+on:
+  push:
+    branches: [ main, master, "feature/**" ]
+  workflow_dispatch:
+
+jobs:
+  elan:
+    runs-on: ubuntu-latest
+    needs: []
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build pipelight from source
+        uses: ./.github/actions/setup-pipelight
+        with:
+          ref: master
+
+      - name: Run elan toolchain pipeline
+        run: |
+          pipelight run elan-build --attach --config pipelight.yml
+
+      - name: Build lean project with newly installed toolchain
+        run: |
+          source ~/.elan/env 2>/dev/null || export PATH=$PATH:~/.elan/bin
+          cd minimal && lake build

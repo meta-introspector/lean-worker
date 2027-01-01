@@ -1,4 +1,24 @@
 [[pipelines]]
+name = "elan-build"
+
+[[pipelines.steps]]
+name = "build-elan-init"
+commands = [
+  "export CROSS_CONTAINER=qemu-debian",
+  "cargo install cross --locked",
+  "cargo build --release --target x86_64-unknown-linux-musl"
+]
+
+[[pipelines.steps]]
+name = "install-elan-and-build-foo"
+commands = [
+  "target/x86_64-unknown-linux-musl/release/elan-init -y",
+  "source ~/.elan/env || export PATH=$PATH:~/.elan/bin",
+  "lake new foo",
+  "cd foo && lake build"
+]
+
+[[pipelines]]
 name = "lean-build"
 
 [[pipelines.steps]]
