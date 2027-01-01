@@ -2,7 +2,6 @@ name: Lean 4 Verification & Build
 
 on:
   push:
-    branches: [ main, master, "feature/**" ]
   pull_request:
     branches: [ main, master ]
   schedule:

@@ -69,7 +69,4 @@ cache = { enabled = true, directory = ".lake/cache" }
 # No [[require]] = no mathlib
 
 # Fast build settings (subset of optimizations)
-options = {
-  transparency = true
-  logging = false
-}
+options = { transparency = true, logging = false }
