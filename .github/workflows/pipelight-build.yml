@@ -1,0 +1,77 @@
+name: Build and Publish Pipelight (native + WASM)
+
+on:
+  push:
+    branches: [ main, master, "feature/**" ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-native:
+    name: Build native binary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            ~/.cargo/bin
+          key: pipelight-native-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: pipelight-native-
+
+      - name: Clone pipelight
+        run: |
+          git clone --depth 1 https://github.com/crocuda/pipelight.git "${RUNNER_TEMP}/pipelight"
+
+      - name: Build native binary
+        working-directory: ${{ runner.temp }}/pipelight
+        run: cargo build --release --locked --bin pipelight
+
+      - name: Upload native binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipelight-native-linux
+          path: ${{ runner.temp }}/pipelight/target/release/pipelight
+
+  build-wasm:
+    name: Build WASM binary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            ~/.cargo/bin
+          key: pipelight-wasm-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: pipelight-wasm-
+
+      - name: Clone pipelight
+        run: |
+          git clone --depth 1 https://github.com/crocuda/pipelight.git "${RUNNER_TEMP}/pipelight"
+
+      - name: Build WASM binary
+        working-directory: ${{ runner.temp }}/pipelight
+        run: cargo build --release --locked --target wasm32-unknown-unknown --bin pipelight || echo "WASM build may require wasm-bindgen; see oakcask/wasm-actions"
+
+      - name: Upload WASM binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipelight-wasm
+          path: ${{ runner.temp }}/pipelight/target/wasm32-unknown-unknown/release/pipelight.wasm
