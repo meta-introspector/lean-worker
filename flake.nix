@@ -1,83 +1,90 @@
 {
-  description = "lean-worker — formal twin of an AI agent on Aleph Cloud (Lean 4)";
+  description = "lean-worker — formal twin of an AI agent (Lean 4)";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    flake-utils.url = "github:numtide/flake-utils";
-    lean4.url = "github:leanprover/lean4";
-    mathlib4.url = "github:leanprover-community/mathlib4";
-    pipelight.url = "github:pipelight/pipelight";
+    nixpkgs.follows = "lean4-nix/nixpkgs";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+    lean4-nix.url = "github:lenianiva/lean4-nix";
   };
 
-  outputs = { self, nixpkgs, flake-utils, lean4, mathlib4, pipelight }:
-    flake-utils.lib.eachDefaultSystem (system: let
-      pkgs = nixpkgs.legacyPackages.${system};
-      lean = pkgs.lean4;
-      leanc = pkgs.leanc;
-      lake = pkgs.lake;
-      nix = pkgs.nix;
-    in {
-      devShells.default = pkgs.mkShell {
-        name = "lean-worker";
-        buildInputs = with pkgs; [
-          lean
-          leanc
-          lake
-          git
-          jq
-          curl
-          nix
-        ];
-        LEAN_PATH = "${self.packages.${system}.RequestProject}/share/lean";
-        shellHook = ''
-          echo "lean-worker dev shell ready"
-          echo "Run: lake build    # standard Lake build"
-          echo "Run: gokujo check  # gokujo single-file build + proof gate"
-          echo "Run: gokujo bootstrap -o gokujo  # compile gokujo itself"
-          echo "Run: gokujo html -o gokujo.html  # self-contained manual"
-        '';
-      };
+  outputs = inputs @ {
+    nixpkgs,
+    flake-parts,
+    lean4-nix,
+    ...
+  }:
+    flake-parts.lib.mkFlake {inherit inputs;} {
+      systems = [
+        "aarch64-darwin"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "x86_64-linux"
+      ];
 
-      packages.RequestProject = pkgs.stdenv.mkDerivation {
-        name = "lean-worker-RequestProject";
-        src = self;
-        buildInputs = with pkgs; [ lean leanc lake ];
-        buildPhase = ''
-          cd minimal
-          lake -d build RequestProject
-        '';
-        installPhase = ''
-          mkdir -p $out/share/lean
-          cp -r minimal/.lake/build/lib/RequestProject $out/share/lean/
-        '';
-      };
+      perSystem = {
+        system,
+        pkgs,
+        ...
+      }: let
+        lake2nix = pkgs.callPackage lean4-nix.lake {};
 
-      packages.gokujo = pkgs.stdenv.mkDerivation {
-        name = "gokujo";
-        src = self;
-        buildInputs = with pkgs; [ lean leanc ];
-        buildPhase = ''
-          cd minimal
-          # Stage 1: build without mathlib (fast, for CI)
-          if [ -f Gokujo.lean ]; then
-            lean --make Gokujo.lean -o gokujo-stage1
-          fi
-        '';
-        installPhase = ''
-          mkdir -p $out/bin
-          cp minimal/gokujo-stage1 $out/bin/gokujo 2>/dev/null || true
-        '';
-      };
+        # Lake needs the dependency sources to resolve minimal/lakefile.toml.
+        # RequestProject does not import mathlib, so the sources are enough:
+        # no mathlib module is compiled.  This keeps `nix build` fast.
+        manifest = builtins.fromJSON (builtins.readFile ./minimal/lake-manifest.json);
+        mkSourceDep = info: let
+          repo = builtins.fetchGit {
+            inherit (info) url rev;
+            shallow = true;
+          };
+          subDir = info.subDir or null;
+          src =
+            if subDir != null
+            then "${repo}/${subDir}"
+            else repo;
+        in
+          pkgs.stdenvNoCC.mkDerivation {
+            name = "lake-dep-${info.name}-source";
+            inherit src;
+            dontBuild = true;
+            installPhase = ''
+              runHook preInstall
+              mkdir -p "$out"
+              cp -r --no-preserve=mode "./." "$out/"
+              runHook postInstall
+            '';
+          };
+        lakeDeps = builtins.listToAttrs (map (info: {
+            name = info.name;
+            value = mkSourceDep info;
+          })
+          manifest.packages);
 
-      # Two-stage build: fast no-mathlib check, then full mathlib build
-      checks = {
-        "stage1-no-mathlib" = self.packages.${system}.gokujo;
-        "stage2-full" = self.packages.${system}.RequestProject;
-      };
+        requestProject = lake2nix.mkPackage {
+          name = "RequestProject";
+          src = ./minimal;
+          inherit lakeDeps;
+          # The source-only dependency dirs come from the store read-only.
+          # Lake needs to create a writable .lake inside each package dir.
+          postConfigure = ''
+            chmod -R u+w .lake/packages
+          '';
+        };
+      in {
+        _module.args.pkgs = import nixpkgs {
+          inherit system;
+          overlays = [(lean4-nix.readToolchainFile ./minimal/lean-toolchain)];
+        };
 
-      # pipelight.dev integration
-      devPackages = {
-        "pipelight-verify" = pipelight.packages.${system}.verify;
+        packages = {
+          inherit requestProject;
+          RequestProject = requestProject;
+          default = requestProject;
+        };
+
+        devShells.default = pkgs.mkShell {
+          packages = with pkgs.lean; [lean-all];
+        };
       };
-    });
+    };
 }
