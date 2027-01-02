@@ -140,6 +140,12 @@ jobs:
           # anywhere in the tree, including modules no lakefile target compiles.
           LEAN_PATH=. lean --run GokujoMain.lean sorry .
 
+      - name: Build lean-in-lean tools
+        run: |
+          cd minimal
+          # ExternalAnchors, GokujoInventory and MicroLean (issue #32).
+          lake build Gokujo RequestProject.LeanInLean
+
       - name: Gokujo deep gate (build + axiom audit)
         if: matrix.stage == 'full'
         run: |
