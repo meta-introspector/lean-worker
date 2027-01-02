@@ -202,14 +202,12 @@ jobs:
           lean --version
           lake --version
 
-      - name: Build pipelight from source
-        uses: ./.github/actions/setup-pipelight
+      - name: Build and run pipelight (Rust WASM action)
+        uses: meta-introspector/wasm-actions/pipelight-action@main
         with:
-          ref: master
-
-      - name: Build with pipelight
-        run: |
-          pipelight run lean-build --attach --config pipelight.yml
+          pipelight-ref: master
+          pipeline: lean-build
+          config: pipelight.yml
 
   # Mathlib split/merge optimization (weekly)
   mathlib-optimization:
