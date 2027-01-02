@@ -47,3 +47,12 @@ roots = [
 [[lean_exe]]
 name = "proxy_report"
 root = "ProxyReport"
+
+[[lean_lib]]
+name = "Gokujo"
+roots = ["Gokujo"]
+
+[[lean_lib]]
+name = "RequestProject.LeanInLean"
+roots = ["ExternalAnchors", "GokujoInventory", "MicroLean"]
+deps = ["Gokujo"]

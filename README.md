@@ -197,6 +197,27 @@ not compile Mathlib, because no default root module imports it.
   (`RequestProject`, `RequestProject.Proxy`, `RequestProject.Protocol`) in
   step with the imports in the source tree.
 
+### lean-in-lean tools (issue #32)
+
+`minimal/` also holds the lean-in-lean tools from the [issue #32
+gist](https://gist.github.com/jmikedupont2/088081da4ccb96cbac992bbb364f8c78):
+
+- `minimal/ExternalAnchors.lean` — writes `anchors.tsv` and `modgraph.tsv`
+  for constants used outside a MicroGokujo dependency TSV.
+- `minimal/GokujoInventory.lean` — writes one TSV row per declaration that
+  Gokujo's parser finds.
+- `minimal/MicroLean.lean` — the Micro-Lean4 type AST, C ABI boxing layer and
+  FFI emitters (Rust, C++, JavaScript, Python, emoji).
+- `minimal/Gokujo.lean`, `minimal/GokujoMain.lean`, `minimal/MicroGokujo.lean`
+  — the knife and the dependency extractor they build on.
+
+Build them with Lake:
+
+```bash
+cd minimal
+lake build Gokujo RequestProject.LeanInLean
+```
+
 To verify theorem and sorry counts:
 
 ```bash
