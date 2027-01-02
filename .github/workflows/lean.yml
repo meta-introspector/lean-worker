@@ -161,6 +161,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Lean 4 toolchain
+        run: |
+          LEAN_VERSION=$(sed 's|.*:v||' minimal/lean-toolchain)
+          sudo apt-get update -qq && sudo apt-get install -y -qq zstd
+          curl -fsSL -o /tmp/lean.tar.zst \
+            "https://github.com/leanprover/lean4/releases/download/v${LEAN_VERSION}/lean-${LEAN_VERSION}-linux.tar.zst"
+          mkdir -p "$HOME/lean"
+          tar --zstd -xf /tmp/lean.tar.zst -C "$HOME/lean"
+          LEAN_BIN="$HOME/lean/lean-${LEAN_VERSION}-linux/bin"
+          echo "$LEAN_BIN" >> "$GITHUB_PATH"
+          export PATH="$LEAN_BIN:$PATH"
+          lean --version
+          lake --version
+
       - name: Build pipelight from source
         uses: ./.github/actions/setup-pipelight
         with:
@@ -169,13 +183,6 @@ jobs:
       - name: Build with pipelight
         run: |
           pipelight run lean-build --attach --config pipelight.yml
-
-      - name: Deploy to pipelight.dev CDN
-        if: success()
-        run: |
-          pipelight deploy --artifact lean-worker --channel stable
-        env:
-          PIPELIGHT_TOKEN: ${{ secrets.PIPELIGHT_TOKEN }}
 
   # Mathlib split/merge optimization (weekly)
   mathlib-optimization:
