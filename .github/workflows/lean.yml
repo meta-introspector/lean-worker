@@ -168,7 +168,7 @@ jobs:
 
       - name: Build with pipelight
         run: |
-          pipelight run lean-build --attach --config pipelight.yml || pipelight run --attach --config pipelight.yml
+          pipelight run lean-build --attach --config pipelight.yml
 
       - name: Deploy to pipelight.dev CDN
         if: success()

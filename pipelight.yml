@@ -1,32 +1,51 @@
-[[pipelines]]
-name = "lean-build"
+# pipelight build pipelines for lean-worker.
+# Schema: crocuda/pipelight cast::Config -> { pipelines: [ { name, steps } ] }.
+# Each command runs in its own shell (`sh -c`), so every command changes
+# directory itself.
+pipelines:
+  - name: lean-build
+    steps:
+      - name: lean-no-mathlib
+        commands:
+          - |
+            set -e
+            cd minimal
+            cp lakefile.toml lakefile.toml.bak
+            cat > lakefile.toml << 'EOF'
+            name = "RequestProject"
+            version = "0.1.0"
+            defaultTargets = ["RequestProject"]
 
-[[pipelines.steps]]
-name = "lean-no-mathlib"
-commands = [
-  "cd minimal",
-  "cp lakefile.toml lakefile.toml.bak",
-  "cat > lakefile.toml << 'EOF'\nname = \"RequestProject\"\nversion = \"0.1.0\"\ndefaultTargets = [\"RequestProject\"]\n\n[[lean_lib]]\nname = \"RequestProject\"\nroots = [\"RequestProject.Agent\", \"RequestProject.APICapabilities\", \"RequestProject.CommandExecution\", \"RequestProject.CreditUsage\", \"RequestProject.ExecutionTrace\", \"RequestProject.ToolProvenance\", \"RequestProject.Twin\"]\nEOF",
-  "lake build",
-  "mv lakefile.toml.bak lakefile.toml"
-]
+            [[lean_lib]]
+            name = "RequestProject"
+            roots = ["RequestProject.Agent", "RequestProject.APICapabilities", "RequestProject.CommandExecution", "RequestProject.CreditUsage", "RequestProject.ExecutionTrace", "RequestProject.ToolProvenance", "RequestProject.Twin", "umbral_moonshine", "general_divisor", "schonhage_tensor"]
+            EOF
+            lake build
+            mv lakefile.toml.bak lakefile.toml
+      - name: lean-full
+        commands:
+          - |
+            set -e
+            cd minimal
+            cp lakefile.toml lakefile.toml.bak
+            cat > lakefile.toml << 'EOF'
+            name = "RequestProject"
+            version = "0.1.0"
+            defaultTargets = ["RequestProject"]
 
-[[pipelines.steps]]
-name = "lean-full"
-commands = [
-  "cd minimal",
-  "lake build"
-]
+            [[require]]
+            name = "mathlib"
+            git = "https://github.com/leanprover-community/mathlib4.git"
+            rev = "v4.28.0"
 
-[[pipelines.steps]]
-name = "gokujo-gate"
-commands = [
-  "cd minimal",
-  "lean -o Gokujo.olean Gokujo.lean",
-  "LEAN_PATH=. lean --run GokujoMain.lean scan .",
-  "LEAN_PATH=. lean --run GokujoMain.lean sorry ."
-]
-
-[[pipelines.triggers]]
-branches = ["main", "master"]
-actions = ["pre-push"]
+            [[lean_lib]]
+            name = "RequestProject"
+            roots = ["RequestProject.Agent", "RequestProject.APICapabilities", "RequestProject.CommandExecution", "RequestProject.CreditUsage", "RequestProject.ExecutionTrace", "RequestProject.ToolProvenance", "RequestProject.Twin", "umbral_moonshine", "general_divisor", "schonhage_tensor"]
+            EOF
+            lake build
+            mv lakefile.toml.bak lakefile.toml
+      - name: gokujo-gate
+        commands:
+          - "cd minimal && lean -o Gokujo.olean Gokujo.lean"
+          - "cd minimal && LEAN_PATH=. lean --run GokujoMain.lean scan ."
+          - "cd minimal && LEAN_PATH=. lean --run GokujoMain.lean sorry ."
