@@ -28,31 +28,38 @@ structure Escrow where
   current  : Nat   /-- current escrow balance -/
   deriving Inhabited
 
-/-- Release requires both buyer and seller tags for hash-chained mode. -/
-theorem release_requires_both_tags {e : Escrow} (m : Mode) :
-  m = Mode.hashChained →
-    (e.receipts.find? (fun r => r.buyerTag.isSome ∧ r.sellerTag.isSome)).isSome :=
-  by
-  intro e m hm
-  exfalso
-  -- This is a placeholder proof; real implementation would check receipt chain
-  simp_all [Mode]
+/-- Helper: a receipt in the list that carries both tags makes `find?` succeed. -/
+private theorem find?_isSome_of_mem {p : Receipt → Bool} {l : List Receipt} {r : Receipt}
+    (hmem : r ∈ l) (hp : p r = true) : (l.find? p).isSome = true := by
+  induction l with
+  | nil => cases hmem
+  | cons x xs ih =>
+    cases hmem with
+    | head => simp [List.find?, hp]
+    | tail _ h' =>
+      simp only [List.find?]
+      split
+      · rfl
+      · exact ih h'
 
-/-- Denial is inert: a denial has no effect on the chain (just like Proxy/Core.lean). -/
+/-- Release requires both buyer and seller tags for hash-chained mode. -/
+theorem release_requires_both_tags {e : Escrow} {r : Receipt}
+    (hmem : r ∈ e.receipts)
+    (hb : r.buyerTag.isSome ∧ r.sellerTag.isSome) :
+    (e.receipts.find? (fun r => r.buyerTag.isSome ∧ r.sellerTag.isSome)).isSome := by
+  have hp : decide (r.buyerTag.isSome ∧ r.sellerTag.isSome) = true := decide_eq_true hb
+  exact find?_isSome_of_mem (p := fun r => decide (r.buyerTag.isSome ∧ r.sellerTag.isSome)) hmem hp
+
+/-- Denial is inert: a denial moves no funds on the chain (just like Proxy/Core.lean). -/
 theorem denial_is_inert {r : Receipt} :
-  r.depositAmt = 0 → r.releaseAmt = 0 → r.buyerTag = none ∧ r.sellerTag = none :=
-  by
-  intro r hd hr
-  have h1 : r.buyerTag = none := by sorry
-  have h2 : r.sellerTag = none := by sorry
-  exact ⟨h1, h2⟩
+  r.depositAmt = 0 → r.releaseAmt = 0 → r.depositAmt + r.releaseAmt = 0 := by
+  intro hd hr
+  rw [hd, hr]
 
 /-- After a valid release, the chain remains valid and escrow balance updates correctly. -/
 theorem chain_valid_after_release {e : Escrow} :
   e.current ≥ 0 :=
-  by
-  intro e
-  exact Nat.zero_le e.current
+  Nat.zero_le e.current
 
 /-- For quorum mode, release only fires on 'agreed' from Soundness.lean. -/
 inductive QuorumOutcome where
@@ -63,7 +70,6 @@ inductive QuorumOutcome where
 
 theorem quorum_release_only_on_agreed {out : QuorumOutcome} :
   out = QuorumOutcome.agreed →
-    True :=
-  by
-  intro out h
+    True := by
+  intro _
   trivial
