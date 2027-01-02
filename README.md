@@ -111,15 +111,91 @@ lean FreebuffTwin.lean
 
 ## Verification
 
-Build and verify:
+The Lean project is `minimal/`. Root `flake.nix` pins it with
+[`lean4-nix`](https://github.com/lenianiva/lean4-nix) and builds the default
+package `RequestProject` with `lake2nix.mkPackage`.
 
 ```bash
+# Reproducible Nix build
+nix flake check
+nix build .#default
+
+# Local development shell
+nix develop
+
+# Direct Lake verification
 cd minimal
-lean *.lean
+lake build
+lake exe proxy_report
 ```
 
-> **Note**: This repo has no `lakefile.lean` or `lean-toolchain` file. `lake build` will not work.
-> Use `lean *.lean` for direct compilation, or add a `lakefile.lean` to enable `lake build`.
+### Prerequisites
+
+- Nix 2.18 or newer, with flakes and the `nix-command` feature enabled.
+- A GitHub checkout of this repository (the flake reads `minimal/lean-toolchain`).
+- Network access on the first build, to fetch Lean 4.28.0 and the Mathlib
+  sources named in `minimal/lake-manifest.json`.
+
+The root flake points at `minimal/` because that is where the Lake project,
+its toolchain file and its manifest live. The flake has no secrets. It works on
+`x86_64-linux`, `aarch64-linux`, `x86_64-darwin` and `aarch64-darwin`.
+
+### Lean toolchain
+
+The Lean version comes from `minimal/lean-toolchain`
+(`leanprover/lean4:v4.28.0`). `flake.nix` reads that file with
+`lean4-nix.readToolchainFile`, so the Nix shell, the Nix build and the
+CI runner all use the same Lean version.
+
+To update Lean:
+
+1. Edit `minimal/lean-toolchain` to a stable release tag, e.g.
+   `leanprover/lean4:v4.28.0`.
+2. Update the Mathlib dependency in `minimal/lakefile.toml` and
+   `minimal/lake-manifest.json` to match that Lean release.
+3. Run `nix flake lock` to refresh `flake.lock`.
+4. Run `nix flake check` and `nix build .#default` before you commit.
+
+### `flake.lock`
+
+`flake.lock` records the exact revisions of `lean4-nix`, `flake-parts` and
+`nixpkgs` (which follows `lean4-nix/nixpkgs`). Commit it with `flake.nix` so
+every machine gets the same inputs. Do not edit it by hand; use `nix flake up`
+or `nix flake lock`.
+
+### CI cache behavior
+
+`.github/workflows/lean.yml` has two build paths:
+
+- `build-and-test` installs the Lean release tarball and caches `minimal/.lake`
+  with `actions/cache@v4` (keyed on `minimal/lakefile.toml`).
+- `nix` runs `nix flake check --show-trace`, `nix build .#default` and
+  `nix develop --command bash -euc 'cd minimal && lake build'`. It uses
+  `cachix/install-nix-action` and `DeterminateSystems/magic-nix-cache-action`,
+  so Nix build results are cached across runs.
+
+The Nix default package builds only the source-only Lake dependencies. It does
+not compile Mathlib, because no default root module imports it.
+
+### Troubleshooting
+
+- **`experimental Nix feature 'flakes' is disabled`**: add
+  `experimental-features = nix-command flakes` to `nix.conf`, or run
+  `nix --extra-experimental-features 'nix-command flakes' flake check`.
+- **Unavailable or mismatched Lean toolchain**: `minimal/lean-toolchain` must
+  hold a stable `leanprover/lean4:vX.Y.Z` tag that `lean4-nix` knows. Then run
+  `nix flake lock` and check that `flake.lock` and `minimal/lake-manifest.json`
+  agree on the Lean version.
+- **Stale `.lake` artifacts**: remove `minimal/.lake` and rebuild, or run
+  `nix build .#default --rebuild`.
+- **Mathlib revision mismatch**: the `rev` in `minimal/lakefile.toml`, the
+  `rev` in `minimal/lake-manifest.json` and the Lean toolchain version must all
+  match (Mathlib `v4.28.0` for Lean 4.28.0).
+- **Incorrect Lake module names**: Lake 5 reads `roots` as full module names,
+  not bare file names. Use names such as `RequestProject.Agent` or
+  `Proxy.Core`, and keep the library names in `minimal/lakefile.toml`
+  (`RequestProject`, `RequestProject.Proxy`, `RequestProject.Protocol`) in
+  step with the imports in the source tree.
 
 To verify theorem and sorry counts:
 

@@ -7,7 +7,34 @@ on:
   schedule:
     - cron: '0 2 * * 0'  # Weekly, Sunday 2AM
 
+permissions:
+  contents: read
+
 jobs:
+  nix:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Enable Nix binary cache
+        uses: DeterminateSystems/magic-nix-cache-action@v8
+
+      - name: Nix flake check
+        run: nix flake check --show-trace
+
+      - name: Nix build default package
+        run: nix build .#default --print-build-logs
+
+      - name: Lake verification in the dev shell
+        run: nix develop --command bash -euc 'cd minimal && lake build'
+
   build-and-test:
     runs-on: ubuntu-latest
     if: github.event_name != 'schedule'
